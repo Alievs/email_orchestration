@@ -1,0 +1,94 @@
+services:
+    php:
+        build: .
+        volumes:
+            - .:/app
+        depends_on:
+            - mysql
+            - redis
+            - rabbitmq
+        environment:
+            APP_ENV: dev
+            DATABASE_URL: mysql://app:app@mysql:3306/sequence_dev
+            REDIS_URL: redis://redis:6379
+            RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+            PROMETHEUS_BASE_URL: http://prometheus:9090
+
+    mysql:
+        image: mysql:8.0
+        environment:
+            MYSQL_DATABASE: sequence_dev
+            MYSQL_USER: app
+            MYSQL_PASSWORD: app
+            MYSQL_ROOT_PASSWORD: root
+        ports:
+            - "3307:3306"
+        volumes:
+            - mysql_data:/var/lib/mysql
+            - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql
+
+    redis:
+        image: redis:7-alpine
+        ports:
+            - "6380:6379"
+
+    rabbitmq:
+        image: rabbitmq:3.12-management
+        ports:
+            - "5672:5672"
+            - "15672:15672"   # management UI
+        environment:
+            RABBITMQ_DEFAULT_USER: guest
+            RABBITMQ_DEFAULT_PASS: guest
+
+    prometheus:
+        image: prom/prometheus:latest
+        ports:
+            - "9090:9090"
+        volumes:
+            - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+            - ./docker/prometheus/rules:/etc/prometheus/rules
+
+    grafana:
+        image: grafana/grafana:latest
+        ports:
+            - "3000:3000"
+        volumes:
+            - ./docker/grafana/dashboards:/etc/grafana/provisioning/dashboards
+            - grafana_data:/var/lib/grafana
+        environment:
+            GF_AUTH_ANONYMOUS_ENABLED: "true"
+            GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+
+    elasticsearch:
+        image: elasticsearch:8.11.0
+        environment:
+            - discovery.type=single-node
+            - xpack.security.enabled=false
+            - ES_JAVA_OPTS=-Xms512m -Xmx512m
+        ports:
+            - "9200:9200"
+        volumes:
+            - es_data:/usr/share/elasticsearch/data
+
+    kibana:
+        image: kibana:8.11.0
+        ports:
+            - "5601:5601"
+        environment:
+            ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+        depends_on:
+            - elasticsearch
+
+    logstash:
+        image: logstash:8.11.0
+        volumes:
+            - ./docker/logstash/sequence-pipeline.conf:/usr/share/logstash/pipeline/sequence-pipeline.conf
+        depends_on:
+            - rabbitmq
+            - elasticsearch
+
+volumes:
+    mysql_data:
+    grafana_data:
+    es_data:

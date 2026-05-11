@@ -61,7 +61,7 @@ enum ValidDays: int
      * @param  ValidDays[]|null $cases
      * @return int[]
      */
-    public static function toIntArray(array $cases): array
+    public static function toIntArray(?array $cases): array
     {
         if ($cases === null) {
             return [];

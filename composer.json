@@ -7,8 +7,9 @@
         "php": ">=8.4",
         "ext-ctype": "*",
         "ext-iconv": "*",
-        "ext-redis": "*",
         "ext-pdo": "*",
+        "ext-redis": "*",
+        "doctrine/orm": "*",
         "monolog/monolog": "^3.10",
         "promphp/prometheus_client_php": "^2.15",
         "ramsey/uuid": "^4.9",
@@ -16,10 +17,10 @@
         "symfony/dotenv": "8.0.*",
         "symfony/flex": "^2",
         "symfony/framework-bundle": "8.0.*",
+        "symfony/messenger": "8.0.*",
         "symfony/runtime": "8.0.*",
+        "symfony/serializer": "8.0.*",
         "symfony/yaml": "8.0.*"
-    },
-    "require-dev": {
     },
     "config": {
         "allow-plugins": {

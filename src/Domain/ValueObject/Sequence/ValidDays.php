@@ -17,7 +17,7 @@ enum ValidDays: int
     public static function isValid(array $value): bool
     {
         if (empty($value)) {
-            return true;
+            return false;
         }
 
         if (count($value) !== count(array_unique($value))) {
@@ -33,9 +33,14 @@ enum ValidDays: int
         return true;
     }
 
+
     /**
-     * Creates an array of enum cases from an array of int values.
-     * Replaces new ValidDays([1,2,3]) from the old code.
+     * int[] → ValidDays[].
+     * An empty array is prohibited – pass null to DelayPolicy if there are no days.
+     *
+     * @param  int[]       $values
+     * @return ValidDays[]
+     * @throws SequenceValidDaysInvalidException
      */
     public static function fromArray(array $values): array
     {
@@ -50,12 +55,39 @@ enum ValidDays: int
     }
 
     /**
-     * We save getValue(), which returns an int array —
-     * This is exactly how it was used in DelayPolicy::shiftToValidDay()
-     * and in getSendingDays() of SequenceEmail.
+     * ValidDays[]|null → int[].
+     * null = no limit → [].
+     *
+     * @param  ValidDays[]|null $cases
+     * @return int[]
      */
     public static function toIntArray(array $cases): array
     {
+        if ($cases === null) {
+            return [];
+        }
+
         return array_map(fn(self $case) => $case->value, $cases);
+    }
+
+    /**
+     * Checks whether the ISO day is on the allowed list.
+     * null = no restrictions = any day is allowed.
+     *
+     * @param ValidDays[]|null $cases
+     */
+    public static function contains(?array $cases, int $isoWeekday): bool
+    {
+        if ($cases === null) {
+            return true; // null = no limit = any day is valid
+        }
+
+        foreach ($cases as $case) {
+            if ($case->value === $isoWeekday) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

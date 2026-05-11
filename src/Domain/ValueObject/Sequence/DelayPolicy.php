@@ -62,10 +62,8 @@ final class DelayPolicy
      */
     private function shiftToValidDay(\DateTimeImmutable $dt): \DateTimeImmutable
     {
-        $validInts = ValidDays::toIntArray($this->sendingDays);
         $safety    = 0;
-
-        while (!in_array((int) $dt->format('N'), $validInts, true)) {
+        while (!ValidDays::contains($this->sendingDays, (int) $dt->format('N'))) {
             $dt = $dt->modify('+1 day');
             if (++$safety > 7) {
                 break; // All 7 days are blocked - we return it as is

@@ -19,19 +19,19 @@ services:
     App\:
         resource: '../src/'
 
-    App\Infrastructure\Logging\StructuredLogger:
-        arguments:
-            $inner: '@monolog.logger'
-            $appName: '%env(APP_NAME)%'
-            $env: '%kernel.environment%'
+#    App\Infrastructure\Logging\StructuredLogger:
+#        arguments:
+#            $inner: '@monolog.logger'
+#            $appName: '%env(APP_NAME)%'
+#            $env: '%kernel.environment%'
 
-    Psr\Log\LoggerInterface:
-        alias: App\Infrastructure\Logging\StructuredLogger
+#    Psr\Log\LoggerInterface:
+#        alias: App\Infrastructure\Logging\StructuredLogger
 
-    App\Infrastructure\Logging\CorrelationMiddleware:
-        tags:
-            - { name: kernel.event_listener, event: kernel.request,
-                method: onKernelRequest, priority: 1000 }
+#    App\Infrastructure\Logging\CorrelationMiddleware:
+#        tags:
+#            - { name: kernel.event_listener, event: kernel.request,
+#                method: onKernelRequest, priority: 1000 }
 
     Redis:
         class: Redis

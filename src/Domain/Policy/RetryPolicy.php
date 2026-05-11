@@ -3,27 +3,19 @@
 namespace App\Domain\Policy;
 
 use App\Domain\Enum\ErrorClass;
-use App\Domain\Service\ErrorClassifier;
 use App\Infrastructure\Exception\Provider\ProviderRateLimitException;
 
 final class RetryPolicy
 {
-    public function __construct(
-        private readonly ErrorClassifier $classifier,
-    ) {}
-
     /**
      * Returns true if the message should be retried.
      * Both conditions must hold:
      *   1. Error class is retryable by nature
      *   2. Attempt count has not exceeded the class limit
      */
-    public function shouldRetry(\Throwable $e, int $attempt): bool
+    public function shouldRetry(ErrorClass $class, int $attempt): bool
     {
-        $class = $this->classifier->classify($e);
-
-        return $class->isRetryable()
-            && $attempt < $class->maxAttempts();
+        return $class->isRetryable() && $attempt < $class->maxAttempts();
     }
 
     /**
@@ -41,10 +33,8 @@ final class RetryPolicy
      *
      * Max cap: 7200s (2h) — prevents infinite backoff growth.
      */
-    public function delaySeconds(\Throwable $e, int $attempt): int
+    public function delaySeconds(ErrorClass $class, \Throwable $e, int $attempt): int
     {
-        $class = $this->classifier->classify($e);
-
         if (!$class->isRetryable()) {
             throw new \LogicException(
                 sprintf('delaySeconds() called for non-retryable class "%s"', $class->value)

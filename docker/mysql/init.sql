@@ -1,6 +1,6 @@
 -- =============================================================================
 -- Email Sequence — MySQL Schema
--- Derived from domain model: Sequence, SequenceEmail, SequenceStep,
+-- Derived from domain model: Sequence, SequenceEmail, SequenceStep, User, Contact
 -- DelayPolicy, CampaignPolicy, SequenceLifecycle, CallbackHandler,
 -- DeliveryScheduler, domain events.
 -- =============================================================================
@@ -320,3 +320,52 @@ CREATE TABLE sequence_activation_log (
                                          activated_at  TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
                                          PRIMARY KEY (event_id, contact_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+-- =============================================================================
+--  11. users
+-- =============================================================================
+CREATE TABLE users (
+                       id         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+                       email      VARCHAR(255)    NOT NULL,
+                       password   VARCHAR(255)    NOT NULL,
+                       first_name VARCHAR(100)        NULL,
+                       last_name  VARCHAR(100)        NULL,
+                       created_at TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                       updated_at TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                       PRIMARY KEY (id),
+                       UNIQUE KEY uq_user_email (email)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- =============================================================================
+--  12. contacts
+-- =============================================================================
+CREATE TABLE contacts (
+                          id               BIGINT UNSIGNED  NOT NULL AUTO_INCREMENT,
+                          user_id          BIGINT UNSIGNED      NULL,
+                          email            VARCHAR(255)     NOT NULL,
+                          first_name       VARCHAR(100)         NULL,
+                          last_name        VARCHAR(100)         NULL,
+                          is_unsubscribed  TINYINT(1)       NOT NULL DEFAULT 0,
+                          last_bounce_type ENUM('hard','soft','complaint') NULL,
+                          score            INT              NOT NULL DEFAULT 0,
+                          created_at       TIMESTAMP        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                          updated_at       TIMESTAMP        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                          PRIMARY KEY (id),
+                          UNIQUE KEY uq_contact_email (email),
+                          INDEX idx_contact_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- =============================================================================
+--  13. contact_sequence_scores (ContactScoreRepository)
+-- -- UNIQUE KEY на (contact_id, sequence_id) — guarantees INSERT IGNORE idempotency
+-- =============================================================================
+
+CREATE TABLE contact_sequence_scores (
+                                         id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+                                         contact_id  BIGINT UNSIGNED NOT NULL,
+                                         sequence_id BIGINT UNSIGNED NOT NULL,
+                                         score_open  INT             NOT NULL DEFAULT 0,
+                                         score_click INT             NOT NULL DEFAULT 0,
+                                         PRIMARY KEY (id),
+                                         UNIQUE KEY uq_contact_sequence (contact_id, sequence_id),
+                                         INDEX idx_css_sequence (sequence_id),
+                                         CONSTRAINT fk_css_contact  FOREIGN KEY (contact_id)  REFERENCES contacts (id)  ON DELETE CASCADE,
+                                         CONSTRAINT fk_css_sequence FOREIGN KEY (sequence_id) REFERENCES sequences (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -2,6 +2,6 @@
 
 namespace App\Domain\Exception\Sequence;
 
-final class TemplateRenderException extends \RuntimeException
+final class TemplateRenderException extends \DomainException
 {
 }

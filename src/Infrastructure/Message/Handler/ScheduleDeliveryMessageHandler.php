@@ -51,6 +51,23 @@ final class ScheduleDeliveryMessageHandler
             replyTo:         $sequence->getReplyToEmail(),
         );
 
+        // Let's check - maybe it's already been sent (retry after DB crash)
+        $existing = $this->connection->fetchOne(
+            'SELECT provider_message_id FROM sequence_email_sent_log
+     WHERE sequence_email_id = :eid AND contact_id = :cid',
+            ['eid' => $email->getIdValue(), 'cid' => $contact->getIdValue()],
+        );
+
+        if ($existing !== false) {
+            $this->logger->info('schedule.already_sent_skip', [
+                'sequence_email_id'  => $email->getIdValue(),
+                'contact_id'         => $contact->getIdValue(),
+                'provider_message_id'=> $existing,
+            ]);
+            return;
+        }
+
+
         // Stamp is needed by FallbackChain::trySecondaryProvider
         // It's attached here, before calling provider->send(),
         // so that when retrying, the Messenger will forward it along with the envelope.

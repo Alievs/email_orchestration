@@ -4,6 +4,7 @@ framework:
             messenger.bus.default:
                 middleware:
                     - App\Infrastructure\Message\Middleware\TelemetryMiddleware
+                    - App\Infrastructure\Message\Middleware\CorrelationDispatchMiddleware
                     - App\Infrastructure\Message\Middleware\SendEmailRequestMiddleware
                     - App\Infrastructure\Message\Middleware\RetryMiddleware
         transports:
@@ -13,6 +14,10 @@ framework:
                     max_retries: 0
                 options:
                     exchange: { name: sequence_delivery, type: direct }
+            dead_letter:
+                dsn: '%env(RABBITMQ_DSN)%'
+                options:
+                    exchange: { name: sequence_delivery_dead, type: fanout }
         routing:
             App\Infrastructure\Message\ScheduleDeliveryMessage:   delivery
             App\Infrastructure\Message\RescheduleDeliveryMessage: delivery

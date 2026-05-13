@@ -6,7 +6,6 @@
 
 # Put parameters here that don't need to change on each machine where the app is deployed
 # https://symfony.com/doc/current/best_practices.html#use-parameters-for-application-configuration
-parameters:
 
 services:
     # default configuration for services in *this* file
@@ -19,19 +18,21 @@ services:
     App\:
         resource: '../src/'
 
-#    App\Infrastructure\Logging\StructuredLogger:
-#        arguments:
-#            $inner: '@monolog.logger'
-#            $appName: '%env(APP_NAME)%'
-#            $env: '%kernel.environment%'
+    App\Infrastructure\Logging\StructuredLogger:
+        arguments:
+            $inner: '@monolog.logger'
+            $appName: '%env(APP_NAME)%'
+            $env: '%kernel.environment%'
 
-#    Psr\Log\LoggerInterface:
-#        alias: App\Infrastructure\Logging\StructuredLogger
+    Psr\Log\LoggerInterface:
+        alias: App\Infrastructure\Logging\StructuredLogger
 
-#    App\Infrastructure\Logging\CorrelationMiddleware:
-#        tags:
-#            - { name: kernel.event_listener, event: kernel.request,
-#                method: onKernelRequest, priority: 1000 }
+    App\Infrastructure\Logging\CorrelationMiddleware:
+        tags:
+            - { name: kernel.event_listener, event: kernel.request,
+                method: onKernelRequest, priority: 1000 }
+            - { name: kernel.event_listener, event: kernel.response,
+                method: onKernelResponse, priority: -10 }
 
     Redis:
         class: Redis
@@ -51,3 +52,9 @@ services:
     App\Infrastructure\Provider\SecondaryEmailProvider:
         alias: App\Infrastructure\Provider\StressTest\StressTestSecondaryEmailProvider
 
+    App\Infrastructure\Command\CommandBus:
+        alias: App\Infrastructure\Command\SymfonyCommandBus
+
+    App\Infrastructure\Message\Dlq\RabbitMqDeadLetterPublisher:
+        arguments:
+            $deadLetterTransport: '@messenger.transport.dead_letter'

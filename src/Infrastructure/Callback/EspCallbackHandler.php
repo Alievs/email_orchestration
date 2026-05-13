@@ -9,6 +9,7 @@ use App\Domain\Port\CallbackHandler;
 use App\Domain\Port\TransactionalOutbox;
 use App\Domain\Port\TransactionManager;
 use App\Domain\Repository\ProcessedEventRepository;
+use App\Infrastructure\Telemetry\SequenceMetricsCollector;
 use Doctrine\DBAL\Connection;
 use Psr\Log\LoggerInterface;
 
@@ -20,6 +21,7 @@ final class EspCallbackHandler implements CallbackHandler
         private readonly TransactionalOutbox           $outbox,
         private readonly ProcessedEventRepository      $processed,
         private readonly TransactionManager            $transaction,
+        private readonly SequenceMetricsCollector      $metrics,
         private readonly LoggerInterface              $logger,
     ) {}
 
@@ -78,12 +80,24 @@ final class EspCallbackHandler implements CallbackHandler
         );
 
         if (!$recorded) {
+            $this->metrics->recordCallback(
+                provider:  $this->resolveProvider($providerMessageId),
+                type:      'unsubscribe',
+                duplicate: true,
+            );
+
             $this->logger->info('callback.unsubscribe.duplicate_ignored', [
                 'provider_message_id' => $providerMessageId,
                 'contact_id'          => $contactId,
             ]);
             return;
         }
+
+        $this->metrics->recordCallback(
+            provider:  $this->resolveProvider($providerMessageId),
+            type:      'unsubscribe',
+            duplicate: false,
+        );
 
         $this->logger->info('callback.unsubscribe.processed', [
             'provider_message_id' => $providerMessageId,
@@ -116,13 +130,29 @@ final class EspCallbackHandler implements CallbackHandler
 
         // Idempotency is further ensured by SequenceStepCompletedHandler
         // via processed_events + tryMarkDone
-        ($this->stepCompletedHandler)(new SequenceStepCompleted(
+        $event = new SequenceStepCompleted(
             sequenceId:        $correlation['sequence_id'],
             stepId:            $correlation['step_id'],
             contactId:         $contactId,
             callbackType:      $callbackType,
             providerMessageId: $providerMessageId,
-        ));
+        );
+
+        // We check before calling the handler to correctly mark the duplicate
+        $idempotencyKey = sprintf(
+            'step_completed.%s.%s',
+            $providerMessageId,
+            $callbackType,
+        );
+        $isDuplicate = $this->processed->exists($idempotencyKey);
+
+        ($this->stepCompletedHandler)($event);
+
+        $this->metrics->recordCallback(
+            provider:  $this->resolveProvider($providerMessageId),
+            type:      $callbackType,
+            duplicate: $isDuplicate,
+        );
     }
 
     /**
@@ -169,5 +199,14 @@ final class EspCallbackHandler implements CallbackHandler
                 'error'               => $e->getMessage(),
             ]);
         }
+    }
+
+    private function resolveProvider(string $providerMessageId): string
+    {
+        if (str_starts_with($providerMessageId, 'stress-secondary-')) {
+            return 'secondary';
+        }
+
+        return 'primary';
     }
 }

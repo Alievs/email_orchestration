@@ -2,16 +2,16 @@
 
 namespace App\Infrastructure\Message\Middleware;
 
-use App\Infrastructure\Message\RescheduleDeliveryMessage;
-use App\Infrastructure\Message\Stamp\SendEmailRequestStamp;
-use App\Infrastructure\Message\ScheduleDeliveryMessage;
 use App\Domain\Service\ErrorClassifier;
+use App\Infrastructure\Message\RescheduleDeliveryMessage;
+use App\Infrastructure\Message\ScheduleDeliveryMessage;
+use App\Infrastructure\Message\Stamp\SendEmailRequestStamp;
 use App\Infrastructure\Telemetry\SequenceMetricsCollector;
 use Symfony\Component\Messenger\Envelope;
-use Symfony\Component\Messenger\Middleware\MiddlewareInterface;
-use Symfony\Component\Messenger\Middleware\StackInterface;
 use Symfony\Component\Messenger\Exception\RecoverableMessageHandlingException;
 use Symfony\Component\Messenger\Exception\UnrecoverableMessageHandlingException;
+use Symfony\Component\Messenger\Middleware\MiddlewareInterface;
+use Symfony\Component\Messenger\Middleware\StackInterface;
 
 final class TelemetryMiddleware implements MiddlewareInterface
 {

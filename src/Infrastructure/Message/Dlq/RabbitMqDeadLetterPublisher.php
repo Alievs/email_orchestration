@@ -3,22 +3,28 @@
 namespace App\Infrastructure\Message\Dlq;
 
 use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Transport\TransportInterface;
 
 final class RabbitMqDeadLetterPublisher implements DeadLetterPublisher
 {
     public function __construct(
-        private readonly AmqpChannel $channel,
-        private readonly string      $exchange = 'sequence_delivery_dead',
+        private readonly TransportInterface $deadLetterTransport,
     ) {}
-    // publish to dead exchange
-    public function publish(Envelope $envelope, \Throwable $primaryError, ?\Throwable $secondaryError = null): void
-    {
-        $body = json_encode([
-            'message_class' => $envelope->getMessage()::class,
-            'primary_error' => $primaryError->getMessage(),
-            'secondary_error' => $secondaryError?->getMessage(),
-            'occurred_at' => (new \DateTimeImmutable())->format(\DateTimeInterface::ATOM),
-        ], JSON_THROW_ON_ERROR);
 
+    public function publish(
+        Envelope $envelope,
+        \Throwable $primaryError,
+        ?\Throwable $secondaryError = null,
+    ): void {
+        $this->deadLetterTransport->send(
+            $envelope->with(
+                new \App\Infrastructure\Message\Stamp\DeadLetterStamp(
+                    primaryError:   $primaryError->getMessage(),
+                    primaryClass:   $primaryError::class,
+                    secondaryError: $secondaryError?->getMessage(),
+                    occurredAt:     new \DateTimeImmutable(),
+                )
+            )
+        );
     }
 }

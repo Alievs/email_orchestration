@@ -11,6 +11,7 @@ use App\Infrastructure\Message\Stamp\SendEmailRequestStamp;
 use App\Infrastructure\Provider\SecondaryEmailProvider;
 use App\Infrastructure\Repository\ContactRepository;
 use App\Infrastructure\Service\AlertService;
+use App\Infrastructure\Telemetry\SequenceMetricsCollector;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Messenger\Envelope;
 
@@ -21,6 +22,7 @@ final class FallbackChain
         private readonly ContactRepository      $contacts,
         private readonly DeadLetterPublisher    $deadLetter,
         private readonly AlertService           $alerts,
+        private readonly SequenceMetricsCollector $metrics,
         private readonly LoggerInterface        $logger,
     ) {}
 
@@ -97,14 +99,21 @@ final class FallbackChain
             return;
         }
 
+        $start = hrtime(true);
         try {
             $this->secondary->send($stamp->request);
+            $duration = (hrtime(true) - $start) / 1e9;
+            $this->metrics->recordDelivery('secondary', 'sent', $duration);  // ← explicit metric
+
             $this->logger->info('fallback.secondary_provider.success', [
                 'contact_id'        => $stamp->request->contactId,
                 'sequence_email_id' => $stamp->request->sequenceEmailId,
             ]);
 
         } catch (\Throwable $secondaryError) {
+            $duration = (hrtime(true) - $start) / 1e9;
+            $this->metrics->recordDelivery('secondary', 'failed', $duration); // ← explicit metric
+
             // Both providers failed — publish to dead-letter with full context.
             $this->safePublishDeadLetter($envelope, $original, $secondaryError);
 

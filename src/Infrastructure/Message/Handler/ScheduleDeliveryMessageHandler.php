@@ -2,11 +2,13 @@
 
 namespace App\Infrastructure\Message\Handler;
 
+use App\Domain\Event\SequenceEmailSent;
 use App\Domain\Port\EmailProvider;
 use App\Domain\Port\SchedulingDataQuery;
 use App\Domain\Port\SendEmailRequest;
+use App\Domain\Port\TransactionalOutbox;
+use App\Domain\Port\TransactionManager;
 use App\Infrastructure\Message\ScheduleDeliveryMessage;
-use App\Infrastructure\Message\Stamp\SendEmailRequestStamp;
 use Doctrine\DBAL\Connection;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
@@ -17,6 +19,8 @@ final class ScheduleDeliveryMessageHandler
     public function __construct(
         private readonly SchedulingDataQuery $data,
         private readonly EmailProvider       $provider,
+        private readonly TransactionalOutbox $outbox,
+        private readonly TransactionManager  $transaction,
         private readonly Connection          $connection,
         private readonly LoggerInterface     $logger,
     ) {}
@@ -37,8 +41,17 @@ final class ScheduleDeliveryMessageHandler
             ]);
             return;
         }
-
         $sequence = $email->getSequence();
+        $subject = $email->getSubject();
+        $content = $email->getContent();
+        if ($subject === null || $content === null) {
+            $this->logger->warning('schedule.skipped', [
+                'sequence_email_id' => $email->getIdValue(),
+                'contact_id'        => $contact->getIdValue(),
+                'reason'            => 'missing_subject_or_content',
+            ]);
+            return;
+        }
 
         $request = new SendEmailRequest(
             sequenceEmailId: $email->getIdValue(),
@@ -74,27 +87,36 @@ final class ScheduleDeliveryMessageHandler
         // Stamp isn't actually used in the happy path.
         $providerMessageId = $this->provider->send($request);
 
-        $this->connection->insert('sequence_email_sent_log', [
-            'sequence_email_id'  => $email->getIdValue(),
-            'contact_id'         => $contact->getIdValue(),
-            'provider_message_id'=> $providerMessageId,
-            'to_email'           => $contact->getEmail(),
-        ]);
+        $this->transaction->run(function () use ($email, $contact, $sequence, $providerMessageId): void {
+            $this->connection->insert('sequence_email_sent_log', [
+                'sequence_email_id'  => $email->getIdValue(),
+                'contact_id'         => $contact->getIdValue(),
+                'provider_message_id'=> $providerMessageId,
+                'to_email'           => $contact->getEmail(),
+            ]);
 
-        // Promoting current_step_id to enrollment
-        $this->connection->executeStatement(
-            "UPDATE sequence_contacts
-             SET current_step_id = :step,
-                 updated_at      = NOW()
-             WHERE sequence_id = :seq
-               AND contact_id  = :contact
-               AND status      = 'active'",
-            [
-                'step'    => $email->getStep()->getIdValue(),
-                'seq'     => $sequence->getIdValue(),
-                'contact' => $contact->getIdValue(),
-            ],
-        );
+            // Promoting current_step_id to enrollment
+            $this->connection->executeStatement(
+                "UPDATE sequence_contacts
+                 SET current_step_id = :step,
+                     updated_at      = NOW()
+                 WHERE sequence_id = :seq
+                   AND contact_id  = :contact
+                   AND status      = 'active'",
+                [
+                    'step'    => $email->getStep()->getIdValue(),
+                    'seq'     => $sequence->getIdValue(),
+                    'contact' => $contact->getIdValue(),
+                ],
+            );
+
+            $this->outbox->append(new SequenceEmailSent(
+                sequenceEmailId:   $email->getIdValue(),
+                contactId:         $contact->getIdValue(),
+                providerMessageId: $providerMessageId,
+                toEmail:           $contact->getEmail(),
+        ));
+        });
 
         $this->logger->info('schedule.sent', [
             'provider_message_id' => $providerMessageId,

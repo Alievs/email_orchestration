@@ -27,10 +27,11 @@ final class CancelDeliveryMessageHandler
         $affected = $this->connection->executeStatement(
             "UPDATE sequence_contacts
              SET status     = 'paused',
-                 updated_at = NOW()
-             WHERE current_step_id = :step
-               AND contact_id      = :contact
-               AND status          = 'active'",
+                 current_step_id = :step,
+                 updated_at      = NOW()
+             WHERE contact_id = :contact
+               AND status     = 'active'
+               AND (current_step_id = :step OR current_step_id IS NULL)",
             [
                 'step'    => $message->stepId,
                 'contact' => $message->contactId,

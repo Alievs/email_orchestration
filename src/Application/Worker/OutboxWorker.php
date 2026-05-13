@@ -4,8 +4,10 @@ namespace App\Application\Worker;
 
 use App\Domain\Event\ContactUnsubscribed;
 use App\Domain\Event\OutboxEvent\CancelAndRescheduleRequested;
+use App\Domain\Event\SequenceEmailSent;
 use App\Domain\Event\SequenceStepCompleted;
 use App\Domain\Port\DeliveryScheduler;
+use App\Domain\Port\EnrollmentCompletionRepository;
 use App\Domain\Port\OutboxReader;
 use App\Domain\Port\OutboxRecord;
 use App\Domain\Port\SchedulingDataQuery;
@@ -16,12 +18,13 @@ use Psr\Log\LoggerInterface;
 final class OutboxWorker
 {
     public function __construct(
-        private readonly OutboxReader           $reader,
-        private readonly ContactScoreRepository $scores,
-        private readonly DeliveryScheduler      $scheduler,
-        private readonly SchedulingDataQuery    $data,
-        private readonly TransactionManager     $transaction,
-        private readonly LoggerInterface        $logger,
+        private readonly OutboxReader                   $reader,
+        private readonly ContactScoreRepository         $scores,
+        private readonly DeliveryScheduler              $scheduler,
+        private readonly SchedulingDataQuery            $data,
+        private readonly TransactionManager             $transaction,
+        private readonly EnrollmentCompletionRepository $enrollment,
+        private readonly LoggerInterface                $logger,
     ) {}
 
     /**
@@ -87,6 +90,7 @@ final class OutboxWorker
     {
         match ($record->eventType) {
             SequenceStepCompleted::class => $this->handleStepCompleted($record),
+            SequenceEmailSent::class            => $this->handleEmailSent($record),
             ContactUnsubscribed::class   => $this->handleContactUnsubscribed($record),
             CancelAndRescheduleRequested::class => $this->handleCancelAndReschedule($record),
             default => throw new \UnexpectedValueException(
@@ -178,6 +182,50 @@ final class OutboxWorker
 
         // schedule is idempotent via DelayStamp + contactId
         $this->scheduler->schedule($email, $contact);
+    }
+
+    private function handleEmailSent(OutboxRecord $record): void
+    {
+        $p = $record->payload;
+
+        $sentEmailId = $this->requireInt($p, 'sequenceEmailId', $record->id);
+        $contactId   = $this->requireInt($p, 'contactId',       $record->id);
+
+        // Need order_id of current step to find next one
+        $currentEmail = $this->data->findEmailById($sentEmailId);
+        if ($currentEmail === null) {
+            return; // email deleted - skip
+        }
+
+        $contact = $this->data->findContact($contactId);
+        if ($contact === null || $contact->isUnsubscribed()) {
+            return;
+        }
+
+        $nextEmail = $this->data->findNextEmailInSequence(
+            sequenceId:   $currentEmail->getSequence()->getIdValue(),
+            afterOrderId: $currentEmail->getStep()->getOrderId(),
+        );
+
+        if ($nextEmail === null) {
+            $this->enrollment->markCompleted(
+                sequenceId: $currentEmail->getSequence()->getIdValue(),
+                contactId:  $contactId,
+            );
+            // The final step — enrollment complete.
+            $this->logger->info('outbox.email_sent.sequence_completed', [
+                'contact_id'          => $contactId,
+                'last_sequence_email' => $sentEmailId,
+            ]);
+            return;
+        }
+
+        $this->scheduler->schedule($nextEmail, $contact);
+
+        $this->logger->info('outbox.email_sent.next_step_scheduled', [
+            'contact_id'          => $contactId,
+            'next_sequence_email' => $nextEmail->getIdValue(),
+        ]);
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

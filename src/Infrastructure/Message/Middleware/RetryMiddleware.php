@@ -1,17 +1,17 @@
 <?php
 
-namespace App\Infrastructure\Message\Retry;
+namespace App\Infrastructure\Message\Middleware;
 
+use App\Application\Service\FallbackChain;
 use App\Domain\Policy\RetryPolicy;
 use App\Domain\Service\ErrorClassifier;
-use App\Application\Service\FallbackChain;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Exception\RecoverableMessageHandlingException;
+use Symfony\Component\Messenger\Exception\UnrecoverableMessageHandlingException;
 use Symfony\Component\Messenger\Middleware\MiddlewareInterface;
 use Symfony\Component\Messenger\Middleware\StackInterface;
 use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
-use Symfony\Component\Messenger\Exception\RecoverableMessageHandlingException;
-use Symfony\Component\Messenger\Exception\UnrecoverableMessageHandlingException;
 
 final class RetryMiddleware implements MiddlewareInterface
 {
@@ -32,8 +32,8 @@ final class RetryMiddleware implements MiddlewareInterface
             $attempt = $this->getAttempt($envelope);
             $class   = $this->classifier->classify($e);
 
-            if ($this->policy->shouldRetry($e, $attempt)) {
-                $delay = $this->policy->delaySeconds($e, $attempt);
+            if ($this->policy->shouldRetry($class, $attempt)) {
+                $delay = $this->policy->delaySeconds($class, $e, $attempt);
 
                 /**
                  * RecoverableMessageHandlingException signals Messenger

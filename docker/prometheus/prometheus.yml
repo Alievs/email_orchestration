@@ -7,9 +7,9 @@ scrape_configs:
     static_configs:
       - targets: ['localhost:9090']
 
-  - job_name: 'php-fpm'
+  - job_name: 'php-app'         
     static_configs:
-      - targets: ['php:9090']
+      - targets: ['metrics:9091'] 
 
 rule_files:
   - '/etc/prometheus/rules/*.yml'

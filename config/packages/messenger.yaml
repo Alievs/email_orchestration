@@ -3,8 +3,9 @@ framework:
         buses:
             messenger.bus.default:
                 middleware:
+                    - App\Infrastructure\Message\Middleware\TelemetryMiddleware
                     - App\Infrastructure\Message\Middleware\SendEmailRequestMiddleware
-                    - App\Infrastructure\Message\Retry\RetryMiddleware
+                    - App\Infrastructure\Message\Middleware\RetryMiddleware
         transports:
             delivery:
                 dsn: '%env(RABBITMQ_DSN)%'

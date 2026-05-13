@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Infrastructure\Query;
+namespace App\Infrastructure\Repository;
 
 use App\Domain\Entity\Contact;
 use App\Domain\Entity\Sequence;
@@ -13,7 +13,7 @@ use Doctrine\DBAL\Connection;
 
 final class DbalSchedulingDataQuery implements SchedulingDataQuery
 {
-    // Reusable SELECT - all three find methods differ only in WHERE
+    // Reusable SELECT - all find methods differ only in WHERE
     private const EMAIL_SELECT = '
         SELECT
             e.id            AS email_id,
@@ -100,6 +100,21 @@ final class DbalSchedulingDataQuery implements SchedulingDataQuery
             $row['last_bounce_type'],
             (int)  $row['score'],
         );
+    }
+
+    public function findNextEmailInSequence(int $sequenceId, int $afterOrderId): ?SequenceEmail
+    {
+        $row = $this->connection->fetchAssociative(
+            self::EMAIL_SELECT .
+            "WHERE e.sequence_id = :seq
+           AND e.status      = 'published'
+           AND s.order_id    > :after
+         ORDER BY s.order_id ASC
+         LIMIT 1",
+            ['seq' => $sequenceId, 'after' => $afterOrderId],
+        );
+
+        return $row ? $this->hydrateEmail($row) : null;
     }
 
     // ── Hydration ─────────────────────────────────────────────────────────────

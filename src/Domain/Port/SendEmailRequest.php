@@ -23,5 +23,6 @@ final class SendEmailRequest
         public readonly string  $senderEmail,
         public readonly ?string $senderName   = null,
         public readonly ?string $replyTo      = null,
+        public readonly string  $providerName = 'primary',
     ) {}
 }

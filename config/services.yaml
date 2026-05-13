@@ -39,9 +39,15 @@ services:
         arguments:
             - '%env(REDIS_URL)%'
 
-    PDO:
-        class: PDO
-        factory: ['App\Infrastructure\Factory\PdoFactory', 'create']
+    App\Infrastructure\Provider\CircuitBreakerEmailProvider:
+        arguments:
+            $inner:        '@App\Infrastructure\Provider\StressTest\StressTestPrimaryEmailProvider'
+            $providerName: 'primary'
 
-    # add more service definitions when explicit configuration is needed
-    # please note that last definitions always *replace* previous ones
+    # Replacing EmailProvider with a decorator
+    App\Domain\Port\EmailProvider:
+        alias: App\Infrastructure\Provider\CircuitBreakerEmailProvider
+
+    App\Infrastructure\Provider\SecondaryEmailProvider:
+        alias: App\Infrastructure\Provider\StressTest\StressTestSecondaryEmailProvider
+

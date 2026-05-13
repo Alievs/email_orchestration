@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Infrastructure\Scheduler;
+namespace App\Infrastructure\Message\Scheduler;
 
 use App\Domain\Entity\Contact;
 use App\Domain\Entity\SequenceEmail;

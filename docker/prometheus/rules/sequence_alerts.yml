@@ -1,0 +1,77 @@
+groups:
+    - name: sequence_alerts
+      rules:
+
+          # ── Warning level ────────────────────────────────────────────
+
+          - alert: SequenceHighErrorRate
+            expr: job:sequence_error_rate:5m > 0.15
+            for: 3m
+            labels:
+                severity: warning
+            annotations:
+                summary: >
+                    {{ $labels.provider }} error rate
+                    {{ $value | humanizePercentage }} over last 5m
+
+          - alert: SequenceProviderThrottling
+            expr: job:sequence_throttle_rate:5m > 0.10
+            for: 2m
+            labels:
+                severity: warning
+            annotations:
+                summary: >
+                    {{ $labels.provider }} throttle rate
+                    {{ $value | humanizePercentage }}
+
+          - alert: SequenceHighRetryRate
+            expr: job:sequence_retry_rate:5m > 0.25
+            for: 3m
+            labels:
+                severity: warning
+            annotations:
+                summary: >
+                    Retry rate {{ $value | humanizePercentage }}
+                    on {{ $labels.provider }}
+
+          # ── Critical level ───────────────────────────────────────────
+
+          - alert: SequenceDeadLetterSpike
+            expr: rate(sequence_dead_letters_total[5m]) > 0.5
+            for: 1m
+            labels:
+                severity: critical
+            annotations:
+                summary: >
+                    Dead-letter rate {{ $value }}/s
+                    — check FallbackChain and provider status
+
+          - alert: SequenceQueueLagCritical
+            expr: job:sequence_queue_lag_p95:5m > 300
+            for: 5m
+            labels:
+                severity: critical
+            annotations:
+                summary: >
+                    Queue lag p95 = {{ $value }}s (threshold: 300s)
+                    — workers may be stuck or understaffed
+
+          - alert: SequenceProviderDegraded
+            expr: job:sequence_degradation_score:5m >= 2
+            for: 2m
+            labels:
+                severity: critical
+            annotations:
+                summary: >
+                    Provider {{ $labels.provider }} degradation score
+                    {{ $value }}/4 — circuit breaker should be open
+
+          - alert: SequenceBothProvidersFailed
+            expr: rate(sequence_dead_letters_total{error_class="timeout"}[5m]) > 0.1
+            for: 1m
+            labels:
+                severity: critical
+            annotations:
+                summary: >
+                    High timeout dead-letter rate — secondary provider
+                    may also be failing

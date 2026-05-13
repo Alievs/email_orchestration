@@ -29,6 +29,12 @@ interface SchedulingDataQuery
     public function findEmailByStep(int $stepId): ?SequenceEmail;
 
     /**
+     * Returns the next published SequenceEmail after $afterOrderId (step.order_id).
+     * Used by OutboxWorker after SequenceEmailSent to advance the contact.
+     */
+    public function findNextEmailInSequence(int $sequenceId, int $afterOrderId): ?SequenceEmail;
+
+    /**
      * Returns the SequenceEmail by its own ID,
      * with SequenceStep and DelayPolicy hydrated.
      * Used by SequenceEmailRescheduledHandler.

@@ -1,0 +1,13 @@
+apiVersion: 1
+
+providers:
+  - name: sequence-dashboards
+    orgId: 1
+    folder: Sequence
+    folderUid: sequence
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    allowUiUpdates: true
+    options:
+      path: /etc/grafana/provisioning/dashboards

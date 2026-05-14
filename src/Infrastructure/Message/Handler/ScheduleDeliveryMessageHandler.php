@@ -8,7 +8,9 @@ use App\Domain\Port\SchedulingDataQuery;
 use App\Domain\Port\SendEmailRequest;
 use App\Domain\Port\TransactionalOutbox;
 use App\Domain\Port\TransactionManager;
+use App\Infrastructure\Logging\CorrelationContext;
 use App\Infrastructure\Message\ScheduleDeliveryMessage;
+use App\Infrastructure\Telemetry\SequenceMetricsCollector;
 use Doctrine\DBAL\Connection;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
@@ -17,12 +19,13 @@ use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 final class ScheduleDeliveryMessageHandler
 {
     public function __construct(
-        private readonly SchedulingDataQuery $data,
-        private readonly EmailProvider       $provider,
-        private readonly TransactionalOutbox $outbox,
-        private readonly TransactionManager  $transaction,
-        private readonly Connection          $connection,
-        private readonly LoggerInterface     $logger,
+        private readonly SchedulingDataQuery      $data,
+        private readonly EmailProvider            $provider,
+        private readonly TransactionalOutbox      $outbox,
+        private readonly SequenceMetricsCollector $metrics,
+        private readonly TransactionManager       $transaction,
+        private readonly Connection               $connection,
+        private readonly LoggerInterface          $logger,
     ) {}
 
     public function __invoke(ScheduleDeliveryMessage $message): void
@@ -42,6 +45,12 @@ final class ScheduleDeliveryMessageHandler
             return;
         }
         $sequence = $email->getSequence();
+        CorrelationContext::enrich([
+            'sequenceId' => $sequence->getIdValue(),
+            'contactId'  => $contact->getIdValue(),
+            'provider'   => 'primary',
+        ]);
+
         $subject = $email->getSubject();
         $content = $email->getContent();
         if ($subject === null || $content === null) {
@@ -50,6 +59,7 @@ final class ScheduleDeliveryMessageHandler
                 'contact_id'        => $contact->getIdValue(),
                 'reason'            => 'missing_subject_or_content',
             ]);
+            $this->metrics->recordDelivery('primary', 'skipped', 0.0);
             return;
         }
 
@@ -80,11 +90,6 @@ final class ScheduleDeliveryMessageHandler
             return;
         }
 
-
-        // Stamp is needed by FallbackChain::trySecondaryProvider
-        // It's attached here, before calling provider->send(),
-        // so that when retrying, the Messenger will forward it along with the envelope.
-        // Stamp isn't actually used in the happy path.
         $providerMessageId = $this->provider->send($request);
 
         $this->transaction->run(function () use ($email, $contact, $sequence, $providerMessageId): void {

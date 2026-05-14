@@ -58,3 +58,6 @@ services:
     App\Infrastructure\Message\Dlq\RabbitMqDeadLetterPublisher:
         arguments:
             $deadLetterTransport: '@messenger.transport.dead_letter'
+
+    App\Domain\Port\CallbackHandler:
+        alias: App\Infrastructure\Callback\EspCallbackHandler

@@ -4,6 +4,7 @@ namespace App\Infrastructure\Message\Handler;
 
 use App\Domain\Port\DeliveryScheduler;
 use App\Domain\Port\SchedulingDataQuery;
+use App\Infrastructure\Logging\CorrelationContext;
 use App\Infrastructure\Message\RescheduleDeliveryMessage;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
@@ -37,6 +38,11 @@ final class RescheduleDeliveryMessageHandler
             ]);
             return;
         }
+        CorrelationContext::enrich([
+            'sequenceId' => $email->getSequence()->getIdValue(),
+            'contactId'  => $contact->getIdValue(),
+            'provider'   => 'primary',
+        ]);
 
         $this->scheduler->schedule($email, $contact);
 

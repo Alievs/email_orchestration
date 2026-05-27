@@ -1,11 +1,15 @@
 monolog:
-    processors:
-        - App\Infrastructure\Logging\CorrelationProcessor
     handlers:
         main:
             type:       fingers_crossed
             action_level: error
             handler:    nested
+            buffer_size: 50
+        # Add a separate handler for console commands
+        console:
+            type: console             # ← writes immediately, without a buffer
+            process_psr_3_messages: false
+            channels: ["!event"]
         nested:
             type:       stream
             path:       '%kernel.logs_dir%/%kernel.environment%.log'

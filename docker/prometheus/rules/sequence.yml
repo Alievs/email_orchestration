@@ -10,15 +10,15 @@ groups:
 
           - record: job:sequence_error_rate:5m
             expr: |
-                rate(sequence_emails_total{status="failed"}[5m])
+                sum by (provider) (rate(sequence_emails_total{status="failed"}[5m]))
                 /
-                rate(sequence_emails_total[5m])
+                sum by (provider) (rate(sequence_emails_total[5m]))
 
           - record: job:sequence_retry_rate:5m
             expr: |
-                rate(sequence_retries_total[5m])
+                sum by (provider) (rate(sequence_retries_total[5m]))
                 /
-                rate(sequence_emails_total[5m])
+                sum by (provider) (rate(sequence_emails_total[5m]))
 
           - record: job:sequence_queue_lag_p95:5m
             expr: |
@@ -35,21 +35,21 @@ groups:
           - record: job:sequence_delivery_p99:5m
             expr: |
                 histogram_quantile(0.99,
-                  rate(sequence_delivery_duration_seconds_bucket[5m])
+                  sum by (provider, le) (rate(sequence_delivery_duration_seconds_bucket[5m]))
                 )
 
           - record: job:sequence_throttle_rate:5m
             expr: |
-                rate(sequence_retries_total{error_class="throttle"}[5m])
+                sum by (provider) (rate(sequence_retries_total{error_class="throttle"}[5m]))
                 /
-                rate(sequence_emails_total[5m])
+                sum by (provider) (rate(sequence_emails_total[5m]))
 
           # Degradation score per provider (0–4).
           # Each signal that exceeds threshold contributes 1 point.
           # Score >= 2 → circuit breaker opens (matches DegradationDetector logic).
           - record: job:sequence_degradation_score:5m
             expr: |
-                (job:sequence_error_rate:5m > 0.15) * 1
-                + (job:sequence_retry_rate:5m > 0.25) * 1
-                + (job:sequence_delivery_p99:5m > 8) * 1
-                + (job:sequence_throttle_rate:5m > 0.10) * 1
+                (job:sequence_error_rate:5m > bool 0.15)
+                + (job:sequence_retry_rate:5m > bool 0.25)
+                + (job:sequence_delivery_p99:5m > bool 8)
+                + (job:sequence_throttle_rate:5m > bool 0.10)

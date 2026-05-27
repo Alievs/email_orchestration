@@ -82,59 +82,53 @@ final class StressTestPrimaryEmailProvider implements EmailProvider
     {
         $roll = $this->roll();
         $c    = $this->config;
-
-        $scenarios = [
-            // ErrorClass::TERMINAL — checked first, per compliance requirements
-            $c->hardBounceRate  => function () use ($request): never {
-                $this->stats['hard_bounce']++;
-                throw new HardBounceException(
-                    sprintf('Simulated hard bounce: %s', $request->toEmail)
-                );
-            },
-            // ErrorClass::BAD_DATA
-            $c->badDataRate     => function () use ($request): never {
-                $this->stats['bad_data']++;
-                throw new InvalidEmailAddressException(
-                    sprintf('Simulated bad email address: %s', $request->toEmail)
-                );
-            },
-            // ErrorClass::THROTTLE
-            $c->throttleRate    => function (): never {
-                $this->stats['throttle']++;
-                $retryAfter = random_int(
-                    $this->config->retryAfterMin,
-                    $this->config->retryAfterMax,
-                );
-                throw new ProviderRateLimitException(
-                    retryAfter: $retryAfter,
-                    message:    sprintf(
-                        'Simulated rate limit. Retry-After: %ds',
-                        $retryAfter,
-                    ),
-                );
-            },
-            // ErrorClass::TIMEOUT
-            $c->timeoutRate     => function (): never {
-                $this->stats['timeout']++;
-                throw new ProviderTimeoutException('Simulated connection timeout');
-            },
-            // ErrorClass::SERVER_ERROR
-            $c->serverErrorRate => function (): never {
-                $this->stats['server_error']++;
-                $status = [500, 502, 503][random_int(0, 2)];
-                throw new ProviderUnavailableException(
-                    statusCode: $status,
-                    message:    sprintf('Simulated provider error HTTP %d', $status),
-                );
-            },
-        ];
-
         $cumulative = 0.0;
-        foreach ($scenarios as $rate => $thrower) {
-            $cumulative += (float) $rate;
-            if ($roll < $cumulative) {
-                $thrower();
-            }
+
+        // ErrorClass::TERMINAL — checked first, per compliance requirements
+        $cumulative += $c->hardBounceRate;
+        if ($roll < $cumulative) {
+            $this->stats['hard_bounce']++;
+            throw new HardBounceException(
+                sprintf('Simulated hard bounce: %s', $request->toEmail)
+            );
+        }
+
+        // ErrorClass::BAD_DATA
+        $cumulative += $c->badDataRate;
+        if ($roll < $cumulative) {
+            $this->stats['bad_data']++;
+            throw new InvalidEmailAddressException(
+                sprintf('Simulated bad email address: %s', $request->toEmail)
+            );
+        }
+
+        // ErrorClass::THROTTLE
+        $cumulative += $c->throttleRate;
+        if ($roll < $cumulative) {
+            $this->stats['throttle']++;
+            $retryAfter = random_int($c->retryAfterMin, $c->retryAfterMax);
+            throw new ProviderRateLimitException(
+                retryAfter: $retryAfter,
+                message:    sprintf('Simulated rate limit. Retry-After: %ds', $retryAfter),
+            );
+        }
+
+        // ErrorClass::TIMEOUT
+        $cumulative += $c->timeoutRate;
+        if ($roll < $cumulative) {
+            $this->stats['timeout']++;
+            throw new ProviderTimeoutException('Simulated connection timeout');
+        }
+
+        // ErrorClass::SERVER_ERROR
+        $cumulative += $c->serverErrorRate;
+        if ($roll < $cumulative) {
+            $this->stats['server_error']++;
+            $status = [500, 502, 503][random_int(0, 2)];
+            throw new ProviderUnavailableException(
+                statusCode: $status,
+                message:    sprintf('Simulated provider error HTTP %d', $status),
+            );
         }
         // $roll >= cumulative → success
     }

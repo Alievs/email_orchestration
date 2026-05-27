@@ -13,7 +13,7 @@ try {
     $redis = new Redis();
     $redis->connect($redisHost, $redisPort, timeout: 1.0);
 
-    $registry = \Prometheus\CollectorRegistry::getDefault(
+    $registry = new \Prometheus\CollectorRegistry(
         new \Prometheus\Storage\Redis([
             'host' => $redisHost,
             'port' => $redisPort,

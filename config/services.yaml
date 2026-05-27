@@ -27,6 +27,10 @@ services:
     Psr\Log\LoggerInterface:
         alias: App\Infrastructure\Logging\StructuredLogger
 
+    App\Infrastructure\Logging\CorrelationProcessor:
+        tags:
+            - { name: monolog.processor }
+
     App\Infrastructure\Logging\CorrelationMiddleware:
         tags:
             - { name: kernel.event_listener, event: kernel.request,
@@ -59,5 +63,31 @@ services:
         arguments:
             $deadLetterTransport: '@messenger.transport.dead_letter'
 
+    App\Infrastructure\Message\Dlq\DeadLetterPublisher:
+        alias: App\Infrastructure\Message\Dlq\RabbitMqDeadLetterPublisher
+
     App\Domain\Port\CallbackHandler:
         alias: App\Infrastructure\Callback\EspCallbackHandler
+
+    App\Infrastructure\Telemetry\PrometheusQueryClient:
+        arguments:
+            $prometheusBaseUrl: '%env(PROMETHEUS_BASE_URL)%'
+
+    Prometheus\Storage\Redis:
+        factory: ['Prometheus\Storage\Redis', 'fromExistingConnection']
+        arguments:
+            - '@prometheus.redis_connection'
+
+    Prometheus\CollectorRegistry:
+        arguments:
+            - '@Prometheus\Storage\Redis'
+
+    prometheus.redis_connection:
+        class: Redis
+        calls:
+            - connect: ['%env(REDIS_HOST)%', '%env(int:REDIS_PORT)%']
+
+    App\Infrastructure\Provider\StressTest\StressTestProviderConfig:
+        factory: ['App\Infrastructure\Provider\StressTest\StressTestProviderConfig', 'fromRedis']
+        arguments:
+            - '@Redis'

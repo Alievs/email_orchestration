@@ -15,6 +15,7 @@ services:
             RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
             PROMETHEUS_BASE_URL: http://prometheus:9090
             REDIS_HOST: redis       # ← metrics.php reads directly
+            DEFAULT_URI: http://localhost
 
     mysql:
         image: mysql:8.0
@@ -71,6 +72,7 @@ services:
             - "3000:3000"
         volumes:
             - ./docker/grafana/dashboards:/etc/grafana/provisioning/dashboards
+            - ./docker/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources
             - grafana_data:/var/lib/grafana
         environment:
             GF_AUTH_ANONYMOUS_ENABLED: "true"

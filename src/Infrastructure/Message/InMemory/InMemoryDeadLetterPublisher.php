@@ -19,14 +19,16 @@ final class InMemoryDeadLetterPublisher implements DeadLetterPublisher
 {
     /** @var list<array{message: object, primary: string, secondary: string|null, class: string, at: \DateTimeImmutable}> */
     private array $letters = [];
+    private int   $count   = 0;
 
     public function publish(
         Envelope $envelope,
         \Throwable $primaryError,
         ?\Throwable $secondaryError = null,
     ): void {
+        $this->count++;
         $this->letters[] = [
-            'message'         => $envelope->getMessage(),
+            'message'         => $envelope->getMessage(), //comment out for stress test
             'message_class'   => $envelope->getMessage()::class,
             'primary_error'   => $primaryError->getMessage(),
             'primary_class'   => $primaryError::class,
@@ -44,7 +46,7 @@ final class InMemoryDeadLetterPublisher implements DeadLetterPublisher
 
     public function count(): int
     {
-        return count($this->letters);
+        return  $this->count;
     }
 
     /**

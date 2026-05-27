@@ -10,13 +10,13 @@ use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Middleware\MiddlewareInterface;
 use Symfony\Component\Messenger\Middleware\StackInterface;
 
-final class SendEmailRequestMiddleware implements MiddlewareInterface
+final class SendEmailRequestMiddleware extends ConsumerOnlyMiddleware
 {
     public function __construct(
         private readonly SchedulingDataQuery $data,
     ) {}
 
-    public function handle(Envelope $envelope, StackInterface $stack): Envelope
+    protected function handleConsumed(Envelope $envelope, StackInterface $stack): Envelope
     {
         $message = $envelope->getMessage();
 

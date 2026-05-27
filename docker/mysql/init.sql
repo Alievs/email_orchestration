@@ -4,7 +4,7 @@
 -- DelayPolicy, CampaignPolicy, SequenceLifecycle, CallbackHandler,
 -- DeliveryScheduler, domain events.
 -- =============================================================================
-
+-- DROP DATABASE IF EXISTS sequence_dev;
 CREATE DATABASE IF NOT EXISTS sequence_dev;
 USE sequence_dev;
 

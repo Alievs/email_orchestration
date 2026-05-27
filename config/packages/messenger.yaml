@@ -1,5 +1,6 @@
 framework:
     messenger:
+        failure_transport: dead_letter
         buses:
             messenger.bus.default:
                 middleware:
@@ -19,7 +20,7 @@ framework:
                 options:
                     exchange: { name: sequence_delivery_dead, type: fanout }
         routing:
-            App\Application\Message\SendSequenceEmailMessage:     delivery
+            App\Infrastructure\Message\SendSequenceEmailMessage:  delivery
             App\Infrastructure\Message\ScheduleDeliveryMessage:   delivery
             App\Infrastructure\Message\RescheduleDeliveryMessage: delivery
             App\Infrastructure\Message\UnsubscribeContactMessage: delivery

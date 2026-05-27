@@ -76,13 +76,11 @@ final class CorrelationDispatchMiddleware implements MiddlewareInterface
      */
     private function attachStamp(Envelope $envelope): Envelope
     {
-        try {
-            $correlationId = CorrelationContext::getCorrelationId();
-        } catch (\LogicException) {
-            // Dispatched outside of request/worker context
+        if (CorrelationContext::toArray() === []) {
             CorrelationContext::initialize();
-            $correlationId = CorrelationContext::getCorrelationId();
         }
+
+        $correlationId = CorrelationContext::getCorrelationId();
 
         $ctx = CorrelationContext::toArray();
 

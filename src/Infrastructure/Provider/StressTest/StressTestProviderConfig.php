@@ -2,6 +2,8 @@
 
 namespace App\Infrastructure\Provider\StressTest;
 
+use Redis;
+
 /**
  * Immutable configuration for StressTestPrimaryEmailProvider
  * and StressTestSecondaryEmailProvider.
@@ -42,8 +44,8 @@ final class StressTestProviderConfig
         public readonly int   $retryAfterMin     = 30,
         public readonly int   $retryAfterMax     = 120,
         /** Simulated per-call latency range (microseconds via usleep) */
-        public readonly int   $latencyMinMs      = 20,
-        public readonly int   $latencyMaxMs      = 200,
+        public int   $latencyMinMs      = 20,
+        public int   $latencyMaxMs      = 200,
     ) {
         $total = $timeoutRate + $throttleRate + $serverErrorRate
                + $hardBounceRate + $badDataRate;
@@ -124,5 +126,18 @@ final class StressTestProviderConfig
             hardBounceRate:  0.15,
             badDataRate:     0.08,
         );
+    }
+
+    public static function fromRedis(Redis $redis): self
+    {
+        $profile = $redis->get('stress_test_profile') ?: 'lightChaos';
+
+        return match ($profile) {
+            'happyPath'     => self::happyPath(),
+            'heavyChaos'    => self::heavyChaos(),
+            'throttleStorm' => self::throttleStorm(),
+            'terminalHeavy' => self::terminalHeavy(),
+            default         => self::lightChaos(),
+        };
     }
 }

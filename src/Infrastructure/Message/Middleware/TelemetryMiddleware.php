@@ -10,10 +10,9 @@ use App\Infrastructure\Telemetry\SequenceMetricsCollector;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\RecoverableMessageHandlingException;
 use Symfony\Component\Messenger\Exception\UnrecoverableMessageHandlingException;
-use Symfony\Component\Messenger\Middleware\MiddlewareInterface;
 use Symfony\Component\Messenger\Middleware\StackInterface;
 
-final class TelemetryMiddleware implements MiddlewareInterface
+final class TelemetryMiddleware extends ConsumerOnlyMiddleware
 {
     public function __construct(
         private readonly SequenceMetricsCollector $metrics,
@@ -31,7 +30,7 @@ final class TelemetryMiddleware implements MiddlewareInterface
      * This ordering matters: if TelemetryMiddleware were inside
      * RetryMiddleware, RecoverableException would look like success.
      */
-    public function handle(Envelope $envelope, StackInterface $stack): Envelope
+    public function handleConsumed(Envelope $envelope, StackInterface $stack): Envelope
     {
         $start    = hrtime(true);
         // Envelope is mutated within the stack - we store a reference to the enriched version.
